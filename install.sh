@@ -60,9 +60,14 @@ if [[ ( -z "$AUVIK_BIN_PATH" || ! -x "$AUVIK_BIN_PATH" ) && -t 0 ]]; then
   read -r reply || reply=""
   AUVIK_BIN_PATH="${reply/#\~/$HOME}"
 fi
+BIN_ARCH_NOTE=""
 if [[ -n "$AUVIK_BIN_PATH" && -x "$AUVIK_BIN_PATH" ]]; then
   AUVIK_BIN_PATH="${AUVIK_BIN_PATH:A}"   # absolute
   print -r -- "$AUVIK_BIN_PATH" >"$BIN_CONF"
+  # Found and executable still doesn't mean runnable: an Intel-only AuvikTunnel
+  # on Apple silicon needs Rosetta 2, and without it every launch dies at exec.
+  # Save the path regardless (Rosetta can be installed later) but report it.
+  BIN_ARCH_NOTE=$(zsh "$BIN_DIR/auvik-launch.sh" --check-bin "$AUVIK_BIN_PATH" 2>&1 >/dev/null) || true
 else
   AUVIK_BIN_PATH=""   # mark unresolved for the final report
 fi
@@ -118,6 +123,10 @@ print -r -- "  agent:   $PLIST"
 print -r -- "  logs:    $STATE_DIR/watch.log"
 if [[ -n "$AUVIK_BIN_PATH" ]]; then
   print -r -- "  binary:  $AUVIK_BIN_PATH"
+  if [[ -n "$BIN_ARCH_NOTE" ]]; then
+    print -r -- "           WARNING — this binary cannot run on this Mac:"
+    print -r -- "$BIN_ARCH_NOTE" | sed 's/^/             /'
+  fi
 else
   print -r -- "  binary:  NOT FOUND — tunnels won't launch until you point us at AuvikTunnel:"
   print -r -- "             tunnelctl bin /path/to/AuvikTunnel"

@@ -295,6 +295,11 @@ cmd_bin() {
   mkdir -p "$STATE_DIR"
   print -r -- "${bin:A}" > "$conf"
   print -r -- "AuvikTunnel binary set to ${bin:A}"
+  # Executable is not the same as runnable — an Intel-only binary on Apple
+  # silicon needs Rosetta. Save the path either way, but say so now rather than
+  # letting every launch fail silently.
+  zsh "$LAUNCHER" --check-bin "${bin:A}" >/dev/null || \
+    print -u2 -- "Warning: saved, but it will not launch until that is fixed."
 }
 
 USAGE="usage: tunnelctl [list | start <name> | stop <port|name|all> | prune [--auto] [hours] | autoprune on|off|status | alias [<device> [name...]] | bin [<path>|--clear] | json]"

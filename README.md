@@ -238,6 +238,17 @@ it. The path is resolved in this order:
    since a background agent never sees a shell-exported `AUVIK_BIN`.
 3. Auto-detection: `~/auvik/Auvik Tunnel/AuvikTunnel`, then `~/Downloads/AuvikTunnel`.
 
+Being executable isn't enough — the binary also has to match your CPU. Auvik
+ships `AuvikTunnel` as an **Intel (x86_64)** build, so on Apple silicon it runs
+only under **Rosetta 2**. Without Rosetta it dies at `exec` with `Bad CPU type in
+executable` and no tunnel ever comes up. The wrapper checks this before every
+launch and refuses with an explanation rather than failing silently; `install.sh`
+and `tunnelctl bin` warn at the point you set the path. Install Rosetta with:
+
+```sh
+softwareupdate --install-rosetta --agree-to-license
+```
+
 `install.sh` resolves the binary (env → auto-detect → prompt when run in a
 terminal) and saves it for you. If it can't find it, install still completes and
 warns you; point at it later without reinstalling:
@@ -252,9 +263,34 @@ Changing the saved path takes effect for new launches; restart the watcher
 (`./install.sh` again, or reload the launch agent) if you want the running
 daemon to pick it up immediately.
 
+## Troubleshooting
+
+**A browser tab opens but never loads / the tunnel never connects.** The launch
+failed and the local port never came up. Check `watch.log` — every failure is
+recorded with the reason, and the last few lines of AuvikTunnel's own output are
+copied in beneath it:
+
+```
+ERROR: AuvikTunnel exited immediately for acme-123.tunnel — tunnel is NOT up
+  | nohup: /Users/you/auvik/Auvik Tunnel/AuvikTunnel: Bad CPU type in executable
+```
+
+A tunnel whose launch fails is **not** consumed: the watcher leaves the file in
+place and retries, so once the cause is fixed the tunnel comes up on its own
+without re-downloading it from Auvik. The reason is logged once, not every poll.
+
+Common causes: Rosetta 2 missing (see [Binary location](#binary-location)) — a
+macOS upgrade can remove it; a `.tunnel` file whose session has expired
+server-side (download a fresh one); or the saved binary path pointing somewhere
+stale (`tunnelctl bin` to check).
+
+The wrapper never opens a browser for a tunnel it hasn't seen listening, so a
+tab that doesn't appear is itself a signal to read the log.
+
 ## Logs
 
-- `~/.auvik-tunnel-wrapper/watch.log` — what the watcher did (incl. local ports)
+- `~/.auvik-tunnel-wrapper/watch.log` — what the watcher did (incl. local ports,
+  and an `ERROR:` line plus AuvikTunnel's output for any launch that failed)
 - `~/.auvik-tunnel-wrapper/tunnel-<name>.log` — per-tunnel output (headless mode)
 - `~/.auvik-tunnel-wrapper/launchd.{out,err}.log` — launchd stdout/stderr
 

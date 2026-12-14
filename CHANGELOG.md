@@ -4,6 +4,45 @@ All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); this project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-14
+
+### Fixed
+- **The wrapper no longer reports success it hasn't observed.** `open_when_ready`
+  waited 15s for the local port to listen and then opened the browser *regardless
+  of the outcome* — so a tunnel that never started still produced a browser tab
+  (that hung) and a `LAUNCH … local port(s)=N` line naming a port nothing was
+  listening on. The port never came from the process; it was parsed out of the
+  `.tunnel` file. A launch that fails now logs `ERROR: … tunnel is NOT up` and
+  opens nothing.
+- **Failures are diagnosable.** A launch whose process dies at `exec`, or whose
+  port never opens, copies the last few lines of AuvikTunnel's own log into
+  `watch.log`, so the reason is where you already look.
+- **A failed launch no longer eats the `.tunnel` file.** `scan_once` ignored the
+  launcher's exit status: it appended the file's key to `processed.log` and moved
+  on whether or not anything launched, and logged nothing at all. A tunnel that
+  failed to start was therefore consumed permanently — recovering it meant
+  re-downloading from Auvik, even after the underlying problem was fixed. The
+  watcher now checks that the binary is usable before launching (the same check
+  the launcher runs) and, when it isn't, warns once and leaves the file unseen,
+  so the tunnel comes up by itself as soon as the binary works. Other launch
+  failures are still marked seen — retrying them would just repeat — but are now
+  logged instead of vanishing.
+- **Architecture preflight.** `[[ -x ]]` only checks the execute bit, so an
+  Intel-only `AuvikTunnel` on an Apple silicon Mac without Rosetta 2 passed the
+  check and then died with `Bad CPU type in executable`. Launches are now
+  refused up front with the reason and the `softwareupdate --install-rosetta`
+  fix. (Matching is by arch prefix, so `arm64e` binaries count as native on
+  `arm64`.) `install.sh` and `tunnelctl bin` run the same check — shared via a
+  new `auvik-launch.sh --check-bin [<path>]` mode — and warn when the binary
+  they just saved can't run.
+
+### Changed
+- The `LAUNCH` log line now reads `expected local port(s)=…`, since those ports
+  are read from the `.tunnel` file before anything is known to be listening. The
+  follow-up `tunnel up` / `ERROR` line is the authoritative one.
+- Launches are monitored even when `AUVIK_OPEN_BROWSER=0`; a silent failure is
+  worth a log line whether or not a browser was going to open.
+
 ## [1.1.0] - 2026-06-17
 
 ### Added
@@ -56,5 +95,6 @@ Initial public release.
   (`AUVIK_WATCH_DIR`, `AUVIK_LAUNCH_MODE`, `AUVIK_OPEN_BROWSER`, `AUVIK_PERSIST`,
   `AUVIK_TTL_HOURS`, `AUVIK_PRUNE_DISPOSAL`, `AUVIK_BIN`).
 
+[1.1.1]: https://github.com/aconaway-rens/auvik-tunnel-wrapper/releases/tag/v1.1.1
 [1.1.0]: https://github.com/aconaway-rens/auvik-tunnel-wrapper/releases/tag/v1.1.0
 [1.0.0]: https://github.com/aconaway-rens/auvik-tunnel-wrapper/releases/tag/v1.0.0

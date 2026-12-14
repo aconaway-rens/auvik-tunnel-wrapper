@@ -80,6 +80,16 @@ launch_tunnel() {
   zsh "$LAUNCHER" "$1"
 }
 
+# Can the binary actually run right now? Existing-and-executable is not enough:
+# an Intel-only AuvikTunnel on Apple silicon without Rosetta 2 passes -x and then
+# dies at exec. Prints the reason and returns 0 when it is unusable.
+bin_unusable() {
+  [[ -x "$AUVIK_BIN" ]] || { print -r -- "AuvikTunnel not executable at $AUVIK_BIN"; return 0; }
+  local why
+  why=$(zsh "$LAUNCHER" --check-bin "$AUVIK_BIN" 2>&1 >/dev/null) || { print -r -- "$why"; return 0; }
+  return 1
+}
+
 scan_once() {
   setopt local_options null_glob
   local f mtime size key
@@ -95,13 +105,26 @@ scan_once() {
       continue
     fi
 
-    if [[ ! -x "$AUVIK_BIN" ]]; then
-      (( bin_warned )) || { log "ERROR: AuvikTunnel not executable at $AUVIK_BIN; will retry"; bin_warned=1; }
-      continue   # don't mark seen: retry once the binary is back
+    # A tunnel file must never be consumed by a launch that never happened. When
+    # the binary is unusable we warn once and leave the file unseen, so it comes
+    # up by itself as soon as the binary works (e.g. Rosetta gets installed)
+    # rather than needing a fresh download from Auvik.
+    if why=$(bin_unusable); then
+      if (( ! bin_warned )); then
+        typeset -a wlines; wlines=("${(f)why}")
+        log "ERROR: ${wlines[1]%.}; will retry"   # %. so we don't get ".; will retry"
+        for w in "${wlines[@]:1}"; do log "  | $w"; done
+        bin_warned=1
+      fi
+      continue   # don't mark seen: retry once the binary works
     fi
     bin_warned=0
 
-    launch_tunnel "$f"
+    # Any other launch failure is per-file and would just repeat, so it is marked
+    # seen — but it gets logged, instead of vanishing as it used to.
+    if ! launch_tunnel "$f"; then
+      log "ERROR: launcher failed for ${f:t} — tunnel NOT launched"
+    fi
     print -r -- "$key" >>"$PROCESSED"
     seen[$key]=1
   done
