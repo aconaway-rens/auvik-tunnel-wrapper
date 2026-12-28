@@ -84,6 +84,8 @@ done
 # 3. Write the launchd agent: a long-lived polling daemon (KeepAlive). Polling
 #    is used instead of WatchPaths, which doesn't reliably fire for new files on
 #    current macOS. WATCH_DIR / LAUNCH_MODE are passed via EnvironmentVariables.
+# ~/Library/LaunchAgents does not exist on a fresh macOS account.
+mkdir -p "${PLIST:h}"
 cat >"$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

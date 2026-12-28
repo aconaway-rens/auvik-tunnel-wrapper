@@ -52,6 +52,8 @@ codesign --force --sign - "$APP" >/dev/null 2>&1 || true
 
 # 3. Launch agent: start at login (and now). KeepAlive is false so the menu's
 #    Quit actually quits until next login.
+# ~/Library/LaunchAgents does not exist on a fresh macOS account.
+mkdir -p "${PLIST:h}"
 cat > "$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
